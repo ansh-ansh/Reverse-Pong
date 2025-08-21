@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" name="viewport"/>
+<title>Reverse Pong – Neon Arcade</title>
+<style>
+  :root{
+    --bg:#06070a;
+    --panel:#0b0f1a;
+    --neon:#24ffc7;
+    --neon2:#ff3af2;
+    --neon3:#00e1ff;
+    --text:#e6fff8;
+    --muted:#90a3b1;
+    --danger:#ff5a5a;
+    --ok:#63ffa9;
+    --warn:#ffd166;
+    --shadow:0 0 12px rgba(36,255,199,.8),0 0 28px rgba(36,255,199,.4);
+    --shadow2:0 0 12px rgba(255,58,242,.8),0 0 28px rgba(255,58,242,.4);
+    --shadow3:0 0 12px rgba(0,225,255,.8),0 0 28px rgba(0,225,255,.4);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:
+      radial-gradient(1200px 800px at 20% -10%, rgba(36,255,199,.12), transparent 60%),
+      radial-gradient(1000px 700px at 120% 110%, rgba(255,58,242,.12), transparent 55%),
+      var(--bg);
+    color:var(--text); font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    overflow:hidden;
+  }
+  /* Canvas fills screen */
+  #game{position:fixed; inset:0; width:100vw; height:100vh; display:block; background:transparent}
+
+  /* Neon title */
+  .title{
+    font-weight:800; letter-spacing:.06em; text-transform:uppercase;
+    text-shadow: var(--shadow), 0 0 2px #fff;
+    background: linear-gradient(90deg,var(--neon),var(--neon2),var(--neon3));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    font-size: clamp(28px, 6vw, 64px);
+  }
+
+  /* Panels / overlays */
+  .overlay{
+    position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    padding:24px;
+  }
+  .panel{
+    width:min(980px, 96vw);
+    background: linear-gradient(180deg, rgba(11,15,26,.92), rgba(11,15,26,.88));
+    border:1px solid rgba(36,255,199,.35);
+    box-shadow: var(--shadow);
+    border-radius:16px; padding:22px;
+    backdrop-filter: blur(6px);
+  }
+  .row{display:flex; gap:16px; flex-wrap:wrap}
+  .col{flex:1 1 280px; min-width:240px}
+
+  .label{font-size:.9rem; color:var(--muted); margin:0 0 8px 2px}
+  .group{
+    display:flex; gap:10px; flex-wrap:wrap;
+    padding:12px; background:#0a1020; border-radius:12px; border:1px solid rgba(255,255,255,.06)
+  }
+  .btn{
+    appearance:none; border:none; padding:12px 16px; border-radius:10px; cursor:pointer; font-weight:700;
+    color:var(--text); background:#0d1428; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+    transition:.18s transform,.18s box-shadow,.18s background;
+    text-transform:uppercase; letter-spacing:.04em;
+  }
+  .btn:hover{transform:translateY(-1px)}
+  .btn.primary{background:linear-gradient(90deg, rgba(36,255,199,.1), rgba(0,225,255,.1)); box-shadow: var(--shadow3)}
+  .btn.ghost{background:transparent; box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+  .btn.danger{background:rgba(255,90,90,.12); box-shadow:0 0 18px rgba(255,90,90,.3)}
+  .select{
+    display:flex; gap:10px; flex-wrap:wrap
+  }
+  .chip{
+    padding:10px 14px; border-radius:999px; cursor:pointer; user-select:none;
+    background:#0b1424; box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);
+    transition:.2s;
+  }
+  .chip:hover{transform:translateY(-1px)}
+  .chip.active{background:rgba(36,255,199,.12); box-shadow: var(--shadow)}
+  .chip.warn.active{background:rgba(255,209,102,.16); box-shadow:0 0 15px rgba(255,209,102,.45)}
+  .chip.pink.active{background:rgba(255,58,242,.12); box-shadow:var(--shadow2)}
+  .muted{color:var(--muted)}
+
+  /* HUD */
+  #hud{
+    position:fixed; inset:0; pointer-events:none; padding:14px;
+    display:grid; grid-template-columns:1fr auto 1fr; align-items:start; gap:10px; font-weight:800
+  }
+  #hud .left, #hud .right{display:flex; gap:10px; align-items:center}
+  #hud .center{justify-self:center; text-align:center}
+  .pill{
+    pointer-events:auto;
+    padding:8px 12px; border-radius:999px; background:rgba(10,16,32,.55);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);
+  }
+  .neon{ text-shadow: var(--shadow); }
+  #pauseBtn{cursor:pointer}
+
+  /* Popups */
+  .popup{
+    position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    background:rgba(0,0,0,.55); opacity:0; pointer-events:none; transition:.2s;
+  }
+  .popup.show{opacity:1; pointer-events:auto}
+  .card{
+    width:min(740px, 92vw); background:#0b0f1a; border:1px solid rgba(36,255,199,.35); box-shadow: var(--shadow);
+    border-radius:16px; padding:20px;
+  }
+  table{width:100%; border-collapse:separate; border-spacing:0 8px}
+  th,td{padding:10px 12px; text-align:left}
+  tr{background:#0a1020; border-radius:10px}
+  tr td:first-child{border-radius:10px 0 0 10px}
+  tr td:last-child{border-radius:0 10px 10px 0}
+
+  /* Opponent panel (for future online) */
+  #opponentPanel{
+    position:fixed; right:12px; top:80px; width:min(300px, 86vw);
+    background:#0b0f1a; border:1px solid rgba(0,225,255,.35); box-shadow: var(--shadow3);
+    border-radius:12px; padding:10px; display:none;
+  }
+
+  /* Small shimmer for start button */
+  .shine{ position:relative; overflow:hidden }
+  .shine::after{
+    content:""; position:absolute; inset:-150% -30%;
+    background: linear-gradient(120deg, transparent 40%, rgba(255,255,255,.25), transparent 60%);
+    transform:translateX(-100%); animation:shine 2.8s linear infinite;
+  }
+  @keyframes shine{ to{ transform:translateX(100%)} }
+
+  /* Player Search Popup */
+  .search-popup{
+    position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    background:rgba(0,0,0,.75); opacity:0; pointer-events:none; transition:.2s;
+  }
+  .search-popup.show{opacity:1; pointer-events:auto}
+  .search-card{
+    width:min(400px, 90vw); background:#0b0f1a; border:1px solid rgba(0,225,255,.35); box-shadow: var(--shadow3);
+    border-radius:16px; padding:24px; text-align:center;
+  }
+  .spinner{
+    width:40px; height:40px; border:4px solid rgba(0,225,255,.2);
+    border-top:4px solid var(--neon3); border-radius:50%;
+    animation:spin 1s linear infinite; margin:16px auto;
+  }
+  @keyframes spin{ 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<!-- HUD -->
+<div id="hud" style="display:none">
+<div class="left">
+<div class="pill">Mode: <span class="neon" id="hudMode"></span></div>
+<div class="pill">Ball: <span class="neon" id="hudBall"></span></div>
+<div class="pill">Time: <span class="neon" id="hudTime"></span></div>
+</div>
+<div class="center">
+<div class="title" style="font-size:clamp(18px,3.6vw,36px)">Reverse Pong</div>
+<div class="muted" id="hudRound"></div>
+</div>
+<div class="right">
+<div class="pill">Score: <span class="neon" id="hudScore">0</span></div>
+<div class="pill" id="livesPill" style="display:none">Lives: <span class="neon" id="hudLives">3</span></div>
+<button class="btn ghost" id="pauseBtn">⏸ Pause</button>
+</div>
+</div>
+<!-- Opponent (online placeholder) -->
+<div id="opponentPanel">
+<div style="font-weight:800; color:var(--neon3); text-shadow:var(--shadow3)">Opponent</div>
+<div class="muted" id="oppName">Waiting…</div>
+<div>Round: <b id="oppRound">-</b></div>
+<div>Score: <b id="oppScore">-</b></div>
+<div>Lives: <b id="oppLives">-</b></div>
+<div>Status: <b id="oppStatus">-</b></div>
+</div>
+<!-- Landing / Main Menu -->
+<div class="overlay" id="menu">
+<div class="panel">
+<div style="display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:10px">
+<div class="title">Reverse Pong</div>
+</div>
+<div class="muted" style="margin-bottom:14px">Dodge the balls. Miss to score. Hit the ball and you lose points (or lives in Survival). Choose your vibe:</div>
+<div class="row">
+<div class="col">
+<div class="label">1) Game Mode</div>
+<div class="group select" id="modeSelect">
+<div class="chip active" data-mode="solo">Solo</div>
+<div class="chip" data-mode="offline">Offline (2P Turn-Based)</div>
+<div class="chip" data-mode="online">Online</div>
+</div>
+</div>
+<div class="col">
+<div class="label">2) Ball Mode</div>
+<div class="group select" id="ballSelect">
+<div class="chip active" data-ball="normal">Normal</div>
+<div class="chip warn" data-ball="fast">Fast</div>
+<div class="chip pink" data-ball="chaos">Chaos</div>
+</div>
+</div>
+</div>
+<div class="row" style="margin-top:12px">
+<div class="col">
+<div class="label">3) Timing</div>
+<div class="group select" id="timeSelect">
+<div class="chip active" data-time="30">30s</div>
+<div class="chip" data-time="60">60s</div>
+<div class="chip" data-time="inf" id="infChip">Infinite (Solo only)</div>
+</div>
+</div>
+<div class="col">
+<div class="label">4) Extra</div>
+<div class="group">
+<label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+<input id="survivalToggle" type="checkbox"/>
+<span>Survival Mode (Solo only)</span>
+</label>
+<div class="muted" style="font-size:.9rem">Survival: 3 lives, balls spawn faster.</div>
+</div>
+</div>
+</div>
+<div class="row" style="margin-top:16px; align-items:center">
+<div class="col">
+<div class="group">
+<div class="muted" style="font-size:.95rem">Controls: <b>W/S</b> or <b>↑/↓</b>, drag/touch, or move mouse. Click/tap Pause to stop.</div>
+<label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:8px">
+<input checked="" id="musicToggle" type="checkbox"/>
+<span>Music</span>
+</label>
+<label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:8px">
+<input checked="" id="sfxToggle" type="checkbox"/>
+<span>Sound Effects</span>
+</label>
+</div>
+</div>
+<div class="col" style="display:flex; gap:10px; justify-content:flex-end">
+<button class="btn ghost" id="howBtn">How to Play</button>
+<button class="btn primary shine" id="startBtn">Start</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Player Search Popup -->
+<div class="search-popup" id="searchPopup">
+<div class="search-card">
+<div class="title" style="font-size:24px; margin-bottom:12px; color:var(--neon3)">Searching for Player</div>
+<div class="spinner"></div>
+<div class="muted" style="margin-bottom:16px">Looking for an opponent...</div>
+<div class="muted" style="font-size:.9rem; margin-bottom:20px">Time remaining: <span id="searchTimer">20</span>s</div>
+<button class="btn danger" id="cancelSearchBtn">Cancel</button>
+</div>
+</div>
+<!-- Pause Popup -->
+<div class="popup" id="pausePopup">
+<div class="card">
+<div class="title" style="font-size:28px; margin-bottom:10px">Paused</div>
+<div class="muted" style="margin-bottom:16px">Take a breather. Balls are frozen.</div>
+<div style="display:flex; gap:10px; flex-wrap:wrap">
+<button class="btn primary" id="resumeBtn">▶ Resume</button>
+<button class="btn ghost" id="restartBtn">↻ Start New</button>
+<button class="btn danger" id="menuBtn">⟵ Main Menu</button>
+</div>
+</div>
+</div>
+<!-- Round / Between-Turns Popup (Offline & Solo end of round) -->
+<div class="popup" id="roundPopup">
+<div class="card">
+<div class="title" id="roundTitle" style="font-size:26px; margin-bottom:8px">Round Summary</div>
+<div class="muted" id="roundSubtitle" style="margin-bottom:14px"></div>
+<div id="roundTableWrap" style="max-height:46vh; overflow:auto; margin-bottom:14px"></div>
+<div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end">
+<button class="btn primary" id="nextRoundBtn">Next</button>
+<button class="btn ghost" id="roundMenuBtn">Main Menu</button>
+</div>
+</div>
+</div>
+<!-- Final Scoreboard -->
+<div class="popup" id="finalPopup">
+<div class="card">
+<div class="title" style="font-size:28px; margin-bottom:10px">Final Scoreboard</div>
+<div id="finalTableWrap" style="max-height:50vh; overflow:auto; margin-bottom:14px"></div>
+<div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end">
+<button class="btn primary" id="playAgainBtn">Play Again</button>
+<button class="btn ghost" id="backToMenuBtn">Main Menu</button>
+</div>
+</div>
+</div>
+<!-- How To -->
+<div class="popup" id="howPopup">
+<div class="card">
+<div class="title" style="font-size:26px; margin-bottom:10px">How to Play</div>
+<ul style="margin-top:0; line-height:1.6">
+<li><b>Reverse Pong:</b> Dodge the balls. When a ball <i>passes</i> your paddle, you score. If a ball <i>hits</i> your paddle, you lose points (or a life in Survival).</li>
+<li><b>Power-Ups (Chaos Mode):</b> 
+  <ul style="margin-top:4px">
+    <li>Cyan (S) = Slow Motion (3 seconds)</li>
+    <li>Yellow (F) = Speed Burst (3 seconds)</li>
+    <li>Magenta (P) = Paddle Shrink (10 seconds)</li>
+    <li>Green (G) = Paddle Grow (10 seconds)</li>
+    <li>Purple (B) = Ball Split (duplicates all balls)</li>
+    <li>Orange (M) = Multi Ball (spawns 2 extra balls)</li>
+  </ul>
+</li>
+<li><b>Obstacles:</b> Neon blocks in the middle deflect balls unpredictably.</li>
+<li><b>Controls:</b> W/S or ↑/↓, drag/touch, or move mouse. Click/tap Pause to stop.</li>
+<li><b>Ball Modes:</b> Normal, Fast, Chaos (wild angles & randomness + power-ups).</li>
+<li><b>Modes:</b> Solo (timed or Infinite), Offline (turn-based 2P), Online (multiplayer).</li>
+</ul>
+<div style="display:flex; gap:10px; justify-content:flex-end">
+<button class="btn primary" id="howCloseBtn">Got it</button>
+</div>
+</div>
+</div>
+
+<!-- Firebase Configuration -->
+<script type="module">
+  // Import the functions you need from the SDKs you need
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-analytics.js";
+  import { getDatabase, ref, set, onValue, onDisconnect, push, remove, serverTimestamp, off } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-database.js";
+  
+  // TODO: Add SDKs for Firebase products that you want to use
+  // https://firebase.google.com/docs/web/setup#available-libraries
+  // Your web app's Firebase configuration
+  // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+  const firebaseConfig = {
+    apiKey: "AIzaSyALsrpUGjO5xA1eRDXRRvLQoX7p8W22bSE",
+    authDomain: "blitz-chess-5fe97.firebaseapp.com",
+    databaseURL: "https://blitz-chess-5fe97-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "blitz-chess-5fe97",
+    storageBucket: "blitz-chess-5fe97.firebasestorage.app",
+    messagingSenderId: "949128165492",
+    appId: "1:949128165492:web:dcc85e11aa000cb2f9b921",
+    measurementId: "G-M7NX3CX0V9"
+  };
+  
+  // Initialize Firebase
+  const app = initializeApp(firebaseConfig);
+  const analytics = getAnalytics(app);
+  const database = getDatabase(app);
+  
+  // Make Firebase available globally
+  window.firebaseDB = database;
+  window.firebaseUtils = { ref, set, onValue, onDisconnect, push, remove, serverTimestamp, off };
+</script>
+
+<script>
+(function(){
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+
+  // ---------- Responsive Canvas ----------
+  function resize(){
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize, {passive:true});
+  resize();
+
+  // ---------- UI Elements ----------
+  const hud = document.getElementById('hud');
+  const hudMode = document.getElementById('hudMode');
+  const hudBall = document.getElementById('hudBall');
+  const hudTime = document.getElementById('hudTime');
+  const hudScore = document.getElementById('hudScore');
+  const hudRound = document.getElementById('hudRound');
+  const livesPill = document.getElementById('livesPill');
+  const hudLives = document.getElementById('hudLives');
+  const pauseBtn = document.getElementById('pauseBtn');
+
+  const menu = document.getElementById('menu');
+  const howBtn = document.getElementById('howBtn');
+  const startBtn = document.getElementById('startBtn');
+  const modeSelect = document.getElementById('modeSelect');
+  const ballSelect = document.getElementById('ballSelect');
+  const timeSelect = document.getElementById('timeSelect');
+  const infChip = document.getElementById('infChip');
+  const survivalToggle = document.getElementById('survivalToggle');
+  const musicToggle = document.getElementById('musicToggle');
+  const sfxToggle = document.getElementById('sfxToggle');
+
+  const searchPopup = document.getElementById('searchPopup');
+  const searchTimer = document.getElementById('searchTimer');
+  const cancelSearchBtn = document.getElementById('cancelSearchBtn');
+
+  const pausePopup = document.getElementById('pausePopup');
+  const resumeBtn = document.getElementById('resumeBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const menuBtn = document.getElementById('menuBtn');
+
+  const roundPopup = document.getElementById('roundPopup');
+  const roundTitle = document.getElementById('roundTitle');
+  const roundSubtitle = document.getElementById('roundSubtitle');
+  const roundTableWrap = document.getElementById('roundTableWrap');
+  const nextRoundBtn = document.getElementById('nextRoundBtn');
+  const roundMenuBtn = document.getElementById('roundMenuBtn');
+
+  const finalPopup = document.getElementById('finalPopup');
+  const finalTableWrap = document.getElementById('finalTableWrap');
+  const playAgainBtn = document.getElementById('playAgainBtn');
+  const backToMenuBtn = document.getElementById('backToMenuBtn');
+
+  const howPopup = document.getElementById('howPopup');
+  const howCloseBtn = document.getElementById('howCloseBtn');
+
+  const opponentPanel = document.getElementById('opponentPanel');
+
+  // ---------- Audio (Background Music and SFX) ----------
+  const bgMusic = new Audio('https://opengameart.org/sites/default/files/background_music_loop.mp3');
+  bgMusic.loop = true; bgMusic.volume = 0.3;
+  const soundPaddle = new Audio('https://opengameart.org/sites/default/files/pingpongbat.ogg');
+  const soundWall = new Audio('https://opengameart.org/sites/default/files/pingpongboard_0.ogg');
+
+  // ---------- Helpers ----------
+  function setChips(container, key, value){
+    container.querySelectorAll('.chip').forEach(ch=>{
+      ch.classList.toggle('active', ch.dataset[key]===value);
+    });
+  }
+  function pickChip(container, key){
+    const active = container.querySelector('.chip.active');
+    return active ? active.dataset[key] : null;
+  }
+  function fmtTime(ms){
+    if (ms === Infinity) return '∞';
+    const s = Math.max(0, Math.ceil(ms/1000));
+    return s + 's';
+  }
+  function show(el){ el.classList.add('show'); }
+  function hide(el){ el.classList.remove('show'); }
+
+  // ---------- Game State ----------
+  const State = {
+    scene:'menu', // menu | playing | paused | between | final
+    mode:'solo',  // solo | offline | online
+    ballMode:'normal', // normal | fast | chaos
+    timeChoice:30, // seconds number | 'inf'
+    survival:false,
+    round:1,
+    maxRounds:3,
+    currentPlayer:1, // 1 or 2 (offline)
+    score:0,
+    lives:3,
+    timeLeftMs:30000,
+    startAt:0,
+    runId:0, // increment to invalidate loops on restart
+    // offline tracking
+    rounds:[ /* each round: {p1: number|null, p2: number|null} */ ],
+    searchingForPlayer: false,
+    // online multiplayer
+    gameRoom: null,
+    playerId: null,
+    isHost: false,
+    opponentConnected: false,
+    gameStarted: false,
+    opponentData: { score: 0, lives: 3, round: 1, status: 'waiting', displayName: 'Opponent' },
+  };
+
+  function resetRounds(){
+    State.round = 1;
+    State.currentPlayer = 1;
+    State.rounds = Array.from({length:State.maxRounds}, ()=>({p1:null,p2:null}));
+  }
+
+  // ---------- Physics / Entities ----------
+  const paddles = {
+    left: { x:0, y:0, w:12, h:120, targetY:0, originalH:120 },
+    right:{ x:0, y:0, w:12, h:120, targetY:0, originalH:120 },
+  };
+  const balls = [];
+  const obstacles = [];
+  const powerUps = [];
+  let activeEffects = {
+    slow: false,
+    fast: false,
+    shrink: false,
+    grow: false
+  };
+
+  function resetPaddles(){
+    const ph = 120;
+    paddles.left.h = ph;
+    paddles.right.h = ph;
+    paddles.left.originalH = ph;
+    paddles.right.originalH = ph;
+    paddles.left.w = 12; paddles.right.w = 12;
+    paddles.left.x = 0; paddles.right.x = canvas.width - paddles.right.w;
+    paddles.left.y = canvas.height/2 - ph/2;
+    paddles.right.y = canvas.height/2 - ph/2;
+    paddles.left.targetY = paddles.left.y;
+    paddles.right.targetY = paddles.right.y;
+    // Reset effects
+    activeEffects = { slow: false, fast: false, shrink: false, grow: false };
+  }
+
+  function spawnObstacleLayout(){
+    obstacles.length = 0;
+    const size = Math.min(canvas.width, canvas.height);
+    const block = Math.max(40, Math.floor(size*0.08));
+    const gap = block*0.9;
+    const cx = canvas.width/2 - block/2;
+    const cy = canvas.height/2 - block/2;
+    obstacles.push({x:cx-block-gap,y:cy,w:block,h:block});
+    obstacles.push({x:cx+block+gap,y:cy,w:block,h:block});
+    obstacles.push({x:cx,y:cy-block-gap,w:block,h:block});
+    obstacles.push({x:cx,y:cy+block+gap,w:block,h:block});
+  }
+  
+  function spawnBall(initialBoost=1){
+    const r = Math.max(8, Math.min(14, Math.floor(Math.min(canvas.width,canvas.height)*0.012)));
+    const angle = (Math.random()*2-1)*Math.PI/4;
+    const dir = Math.random()<0.5?-1:1;
+    let speed = 3.2*initialBoost + Math.random()*1.5;
+    if (State.ballMode==='fast') speed += 2.2;
+    if (State.ballMode==='chaos') speed += 1.4;
+    balls.push({
+      x:canvas.width/2, y:canvas.height/2, r,
+      vx: dir*speed*Math.cos(angle),
+      vy: speed*Math.sin(angle),
+      spin: (State.ballMode==='chaos') ? (Math.random()*0.06 - 0.03) : 0,
+    });
+  }
+  
+  function resetBalls(){
+    balls.length = 0;
+    spawnBall(1);
+  }
+  
+  function spawnPowerUp(){
+    if (State.ballMode !== 'chaos') return;
+    const types = ['slow', 'fast', 'shrink', 'grow', 'split', 'multi'];
+    const type = types[Math.floor(Math.random() * types.length)];
+    
+    powerUps.push({
+      type,
+      x: Math.random()*(canvas.width*0.6)+canvas.width*0.2,
+      y: Math.random()*(canvas.height*0.6)+canvas.height*0.2,
+      r: 20,
+      alive: true,
+      ttl: 15000, // 15 seconds
+      pulseTime: 0
+    });
+  }
+
+  // ---------- Input ----------
+  const keys = {};
+  window.addEventListener('keydown', e=>{
+    keys[e.key.toLowerCase()] = true;
+    if (e.key === 'Escape' && State.scene==='playing') pauseGame();
+  });
+  window.addEventListener('keyup', e=>{ keys[e.key.toLowerCase()] = false; });
+
+  let mouseY = null;
+  canvas.addEventListener('mousemove', e=>{
+    mouseY = e.clientY;
+  });
+
+  let touches = [];
+  canvas.addEventListener('touchstart', e=>{ touches = e.touches; }, {passive:true});
+  canvas.addEventListener('touchmove', e=>{ touches = e.touches; }, {passive:true});
+  canvas.addEventListener('touchend', e=>{ touches = e.touches; }, {passive:true});
+
+  // Pause via clicking right half of canvas (user gesture)
+  canvas.addEventListener('pointerdown', e=>{
+    if (e.clientX > canvas.width/2) pauseGame();
+  });
+
+  // ---------- Player Search Logic ----------
+  let searchTimeoutId = null;
+  let searchIntervalId = null;
+  let gameRoomRef = null;
+  let playerRef = null;
+  let gameDataListeners = {};
+
+  function generatePlayerId() {
+    return 'player_' + Math.random().toString(36).substr(2, 9);
+  }
+
+  function startPlayerSearch() {
+    State.searchingForPlayer = true;
+    State.playerId = generatePlayerId();
+    show(searchPopup);
+    
+    let timeLeft = 20;
+    searchTimer.textContent = timeLeft;
+    
+    searchIntervalId = setInterval(() => {
+      timeLeft--;
+      searchTimer.textContent = timeLeft;
+      if (timeLeft <= 0) {
+        cancelPlayerSearch();
+      }
+    }, 1000);
+    
+    // Auto-cancel after 20 seconds
+    searchTimeoutId = setTimeout(() => {
+      cancelPlayerSearch();
+    }, 20000);
+
+    // Try to find or create a game room
+    findOrCreateGameRoom();
+  }
+
+  function findOrCreateGameRoom() {
+    if (!window.firebaseDB || !window.firebaseUtils) {
+      console.error('Firebase not initialized');
+      return;
+    }
+
+    const { ref, push, set, onValue, onDisconnect, serverTimestamp } = window.firebaseUtils;
+    const waitingRoomsRef = ref(window.firebaseDB, 'waiting_rooms');
+
+    // First, try to join an existing room
+    onValue(waitingRoomsRef, (snapshot) => {
+      const rooms = snapshot.val();
+      let foundRoom = null;
+
+      if (rooms) {
+        // Look for a room with only one player
+        Object.keys(rooms).forEach(roomId => {
+          const room = rooms[roomId];
+          if (room.players && Object.keys(room.players).length === 1 && !foundRoom) {
+            foundRoom = roomId;
+          }
+        });
+      }
+
+      if (foundRoom && State.searchingForPlayer) {
+        // Join existing room
+        joinGameRoom(foundRoom);
+      } else if (State.searchingForPlayer) {
+        // Create new room
+        createGameRoom();
+      }
+    }, { onlyOnce: true });
+  }
+
+  function createGameRoom() {
+    const { ref, push, set, onDisconnect, serverTimestamp } = window.firebaseUtils;
+    const waitingRoomsRef = ref(window.firebaseDB, 'waiting_rooms');
+    const newRoomRef = push(waitingRoomsRef);
+    
+    State.gameRoom = newRoomRef.key;
+    State.isHost = true;
+    gameRoomRef = newRoomRef;
+
+    const roomData = {
+      host: State.playerId,
+      players: {
+        [State.playerId]: {
+          id: State.playerId,
+          displayName: `Player ${State.playerId.substr(-4)}`,
+          connected: true,
+          timestamp: serverTimestamp(),
+          score: 0,
+          lives: 3,
+          round: 1,
+          status: 'waiting',
+          ballMode: State.ballMode,
+          timeChoice: State.timeChoice,
+          survival: State.survival
+        }
+      },
+      gameSettings: {
+        ballMode: State.ballMode,
+        timeChoice: State.timeChoice,
+        survival: State.survival
+      },
+      status: 'waiting'
+    };
+
+    set(newRoomRef, roomData);
+
+    // Clean up on disconnect
+    const playerRef = ref(window.firebaseDB, `waiting_rooms/${State.gameRoom}/players/${State.playerId}`);
+    onDisconnect(playerRef).remove();
+    onDisconnect(newRoomRef).remove();
+
+    // Listen for players joining
+    listenForOpponent();
+  }
+
+  function joinGameRoom(roomId) {
+    const { ref, set, onValue, onDisconnect, serverTimestamp } = window.firebaseUtils;
+    State.gameRoom = roomId;
+    State.isHost = false;
+    gameRoomRef = ref(window.firebaseDB, `waiting_rooms/${roomId}`);
+
+    const playerRef = ref(window.firebaseDB, `waiting_rooms/${roomId}/players/${State.playerId}`);
+    
+    const playerData = {
+      id: State.playerId,
+      displayName: `Player ${State.playerId.substr(-4)}`,
+      connected: true,
+      timestamp: serverTimestamp(),
+      score: 0,
+      lives: 3,
+      round: 1,
+      status: 'waiting',
+      ballMode: State.ballMode,
+      timeChoice: State.timeChoice,
+      survival: State.survival
+    };
+
+    set(playerRef, playerData);
+    onDisconnect(playerRef).remove();
+
+    // Start the game immediately when second player joins
+    if (State.searchingForPlayer) {
+      cancelPlayerSearch();
+      startOnlineGame();
+    }
+  }
+
+  function listenForOpponent() {
+    const { onValue, ref } = window.firebaseUtils;
+    const playersRef = ref(window.firebaseDB, `waiting_rooms/${State.gameRoom}/players`);
+    
+    onValue(playersRef, (snapshot) => {
+      const players = snapshot.val();
+      if (players && Object.keys(players).length === 2) {
+        // Second player joined
+        if (State.searchingForPlayer) {
+          cancelPlayerSearch();
+          startOnlineGame();
+        }
+      }
+    });
+  }
+
+  function startOnlineGame() {
+    State.opponentConnected = true;
+    State.gameStarted = true;
+    
+    // Move from waiting_rooms to active_games
+    moveToActiveGame();
+    
+    resetRounds();
+    hideMenu();
+    startFlow();
+    
+    // Start syncing game data
+    startGameSync();
+  }
+
+  function moveToActiveGame() {
+    const { ref, set, remove, onValue, serverTimestamp } = window.firebaseUtils;
+    const activeGameRef = ref(window.firebaseDB, `active_games/${State.gameRoom}`);
+    const waitingRoomRef = ref(window.firebaseDB, `waiting_rooms/${State.gameRoom}`);
+    
+    // Copy data to active games
+    onValue(waitingRoomRef, (snapshot) => {
+      const roomData = snapshot.val();
+      if (roomData) {
+        roomData.status = 'active';
+        roomData.startTime = serverTimestamp();
+        set(activeGameRef, roomData);
+        
+        // Remove from waiting rooms
+        remove(waitingRoomRef);
+        
+        // Update reference
+        gameRoomRef = activeGameRef;
+      }
+    }, { onlyOnce: true });
+  }
+
+  function startGameSync() {
+    if (!gameRoomRef) return;
+    
+    const { onValue, ref, off } = window.firebaseUtils;
+    const playersRef = ref(window.firebaseDB, `active_games/${State.gameRoom}/players`);
+    
+    // Clean up existing listeners
+    Object.keys(gameDataListeners).forEach(key => {
+      if (gameDataListeners[key]) {
+        off(gameDataListeners[key]);
+      }
+    });
+    gameDataListeners = {};
+    
+    // Listen for opponent updates
+    const playersListener = onValue(playersRef, (snapshot) => {
+      const players = snapshot.val();
+      if (players) {
+        Object.keys(players).forEach(playerId => {
+          if (playerId !== State.playerId) {
+            const opponentData = players[playerId];
+            State.opponentData = {
+              score: opponentData.score || 0,
+              lives: opponentData.lives || 3,
+              round: opponentData.round || 1,
+              status: opponentData.status || 'waiting',
+              displayName: opponentData.displayName || `Player ${playerId.substr(-4)}`,
+              ballMode: opponentData.ballMode || 'normal',
+              timeChoice: opponentData.timeChoice || 30,
+              survival: opponentData.survival || false
+            };
+            updateOpponentPanel();
+          }
+        });
+      }
+    });
+    
+    gameDataListeners.players = playersListener;
+  }
+
+  function updateOpponentPanel() {
+    if (State.mode === 'online' && State.opponentConnected) {
+      document.getElementById('oppName').textContent = State.opponentData.displayName || 'Opponent';
+      document.getElementById('oppRound').textContent = State.opponentData.round || 1;
+      document.getElementById('oppScore').textContent = State.opponentData.score || 0;
+      document.getElementById('oppLives').textContent = State.opponentData.lives || (State.opponentData.survival ? 3 : '-');
+      document.getElementById('oppStatus').textContent = State.opponentData.status || 'waiting';
+      
+      // Show opponent panel
+      opponentPanel.style.display = 'block';
+    }
+  }
+
+  function syncGameState() {
+    if (State.mode !== 'online' || !gameRoomRef) return;
+    
+    const { set, ref, serverTimestamp } = window.firebaseUtils;
+    const playerDataRef = ref(window.firebaseDB, `active_games/${State.gameRoom}/players/${State.playerId}`);
+    
+    const playerData = {
+      id: State.playerId,
+      displayName: `Player ${State.playerId.substr(-4)}`,
+      connected: true,
+      timestamp: serverTimestamp(),
+      score: State.score,
+      lives: State.lives,
+      round: State.round,
+      status: State.scene === 'playing' ? 'playing' : (State.scene === 'paused' ? 'paused' : 'waiting'),
+      ballMode: State.ballMode,
+      timeChoice: State.timeChoice,
+      survival: State.survival
+    };
+    
+    set(playerDataRef, playerData).catch(error => {
+      console.error('Error syncing game state:', error);
+    });
+  }
+
+  function cancelPlayerSearch() {
+    State.searchingForPlayer = false;
+    hide(searchPopup);
+    
+    if (searchTimeoutId) {
+      clearTimeout(searchTimeoutId);
+      searchTimeoutId = null;
+    }
+    if (searchIntervalId) {
+      clearInterval(searchIntervalId);
+      searchIntervalId = null;
+    }
+    
+    // Clean up Firebase listeners
+    if (gameRoomRef) {
+      const { off, remove } = window.firebaseUtils;
+      Object.keys(gameDataListeners).forEach(key => {
+        if (gameDataListeners[key]) {
+          off(gameDataListeners[key]);
+        }
+      });
+      gameDataListeners = {};
+      
+      // Remove the room if we created it
+      if (State.isHost && State.gameRoom) {
+        const { ref } = window.firebaseUtils;
+        const roomRef = ref(window.firebaseDB, `waiting_rooms/${State.gameRoom}`);
+        remove(roomRef).catch(() => {});
+      }
+      
+      gameRoomRef = null;
+    }
+    
+    // Reset online state
+    State.gameRoom = null;
+    State.playerId = null;
+    State.isHost = false;
+    State.opponentConnected = false;
+    State.gameStarted = false;
+    State.opponentData = { score: 0, lives: 3, round: 1, status: 'waiting', displayName: 'Opponent' };
+  }
+
+  cancelSearchBtn.addEventListener('click', () => {
+    cancelPlayerSearch();
+  });
+
+  // ---------- Menus / Selections ----------
+  modeSelect.addEventListener('click', (e)=>{
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    setChips(modeSelect, 'mode', chip.dataset.mode);
+    State.mode = chip.dataset.mode;
+    const solo = State.mode==='solo';
+    
+    infChip.style.opacity = solo?1:.5;
+    infChip.style.pointerEvents = solo?'auto':'none';
+    survivalToggle.disabled = !solo;
+    if (!solo){ survivalToggle.checked = false; }
+  });
+  
+  ballSelect.addEventListener('click', (e)=>{
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    setChips(ballSelect, 'ball', chip.dataset.ball);
+    State.ballMode = chip.dataset.ball;
+  });
+  
+  timeSelect.addEventListener('click', (e)=>{
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    setChips(timeSelect, 'time', chip.dataset.time);
+    State.timeChoice = chip.dataset.time==='inf' ? 'inf' : parseInt(chip.dataset.time,10);
+  });
+  
+  survivalToggle.addEventListener('change', ()=>{
+    State.survival = !!survivalToggle.checked;
+  });
+
+  // Music toggle functionality
+  musicToggle.addEventListener('change', ()=>{
+    if (musicToggle.checked) {
+      bgMusic.play().catch(()=>{}); // Auto-play may be blocked
+    } else {
+      bgMusic.pause();
+    }
+  });
+
+  howBtn.addEventListener('click', ()=> show(howPopup));
+  howCloseBtn.addEventListener('click', ()=> hide(howPopup));
+
+  startBtn.addEventListener('click', ()=>{
+    State.mode = pickChip(modeSelect,'mode') || 'solo';
+    State.ballMode = pickChip(ballSelect,'ball') || 'normal';
+    const tPick = pickChip(timeSelect,'time') || '30';
+    State.timeChoice = tPick==='inf' ? 'inf' : parseInt(tPick,10);
+    State.survival = !!survivalToggle.checked && State.mode==='solo';
+    
+    // Handle online mode with real player matching
+    if (State.mode === 'online') {
+      startPlayerSearch();
+      return;
+    }
+
+    resetRounds();
+    hideMenu();
+    startFlow();
+  });
+
+  function hideMenu(){
+    menu.style.display='none';
+    hud.style.display='';
+    
+    // Start music if enabled
+    if (musicToggle.checked) {
+      bgMusic.play().catch(()=>{});
+    }
+  }
+  
+  function backToMenu(){
+    State.scene='menu';
+    hud.style.display='none';
+    opponentPanel.style.display='none';
+    menu.style.display='flex';
+    hide(pausePopup); hide(roundPopup); hide(finalPopup); hide(howPopup); hide(searchPopup);
+    cancelAnimationFrame(animHandle);
+    
+    // Cancel any ongoing search and cleanup online game
+    cancelPlayerSearch();
+    
+    // Stop music
+    bgMusic.pause();
+  }
+
+  // ---------- Pause ----------
+  pauseBtn.addEventListener('click', ()=> pauseGame());
+  resumeBtn.addEventListener('click', ()=> resumeGame());
+  restartBtn.addEventListener('click', ()=> { hide(pausePopup); startFlow(true); });
+  menuBtn.addEventListener('click', ()=> { hide(pausePopup); backToMenu(); });
+
+  function pauseGame(){
+    if (State.scene!=='playing') return;
+    State.scene='paused';
+    show(pausePopup);
+    cancelAnimationFrame(animHandle);
+    
+    // Sync pause state for online mode
+    if (State.mode === 'online') {
+      syncGameState();
+    }
+  }
+  
+  function resumeGame(){
+    if (State.scene!=='paused') return;
+    State.scene='playing';
+    State.startAt = performance.now() - (State.initialTimeMs - State.timeLeftMs);
+    hide(pausePopup);
+    loop(State.runId);
+    
+    // Sync resume state for online mode
+    if (State.mode === 'online') {
+      syncGameState();
+    }
+  }
+
+  // ---------- Flow ----------
+  function startFlow(isRestart=false){
+    State.runId++;
+    State.score = 0;
+    State.lives = State.survival ? 3 : 0;
+    hudScore.textContent = '0';
+    livesPill.style.display = State.survival ? '' : 'none';
+    hudLives.textContent = State.lives;
+    hudMode.textContent = State.mode.toUpperCase();
+    hudBall.textContent = State.ballMode.toUpperCase();
+
+    const ms = State.timeChoice==='inf' ? Infinity : (State.timeChoice*1000);
+    State.initialTimeMs = ms;
+    State.timeLeftMs = ms;
+    hudTime.textContent = fmtTime(ms);
+    
+    let hudRoundText = '';
+    if (State.mode === 'offline') {
+      hudRoundText = `Round ${State.round} • P${State.currentPlayer}'s turn`;
+    } else if (State.mode === 'solo') {
+      hudRoundText = State.survival ? 'Survival' : 'Timed';
+    } else if (State.mode === 'online') {
+      hudRoundText = State.opponentConnected ? 'Online Match' : 'Waiting for opponent...';
+    }
+    hudRound.textContent = hudRoundText;
+
+    opponentPanel.style.display = (State.mode==='online' && State.opponentConnected) ? 'block' : 'none';
+
+    resetPaddles();
+    spawnObstacleLayout();
+    powerUps.length=0;
+    resetBalls();
+
+    State.scene='playing';
+    State.startAt = performance.now();
+    lastSpawnAt = performance.now();
+    lastPowerAt = performance.now();
+    animHandle = requestAnimationFrame(()=> loop(State.runId));
+    
+    // Sync initial game state for online mode
+    if (State.mode === 'online') {
+      syncGameState();
+    }
+  }
+
+  // ---------- Offline Turn Handling ----------
+  function endRoundAndMaybeSwap(){
+    const idx = State.round-1;
+    if (State.mode==='offline'){
+      if (State.currentPlayer===1) State.rounds[idx].p1 = State.score;
+      else State.rounds[idx].p2 = State.score;
+    }
+    
+    // For online mode, create special scoreboard
+    if (State.mode === 'online') {
+      const rows = [];
+      rows.push(`<tr><td><b>Player</b></td><td><b>Score</b></td><td><b>Lives</b></td><td><b>Status</b></td></tr>`);
+      rows.push(`<tr><td>You</td><td>${State.score}</td><td>${State.survival ? State.lives : '-'}</td><td>Finished</td></tr>`);
+      rows.push(`<tr><td>${State.opponentData.displayName}</td><td>${State.opponentData.score}</td><td>${State.opponentData.survival ? State.opponentData.lives : '-'}</td><td>${State.opponentData.status}</td></tr>`);
+      roundTableWrap.innerHTML = `<table>${rows.join('')}</table>`;
+    } else {
+      const rows = [];
+      rows.push(`<tr><td>Round</td><td>Player 1</td><td>Player 2</td></tr>`);
+      State.rounds.forEach((r,i)=>{
+        const p1 = r.p1===null?'—':r.p1;
+        const p2 = r.p2===null?'—':r.p2;
+        rows.push(`<tr><td>${i+1}</td><td>${p1}</td><td>${p2}</td></tr>`);
+      });
+      roundTableWrap.innerHTML = `<table>${rows.join('')}</table>`;
+    }
+
+    let subtitle = '';
+    let nextBtn = '';
+    if (State.mode==='offline'){
+      if (State.currentPlayer===1 && State.rounds[idx].p2===null){
+        subtitle = `Round ${State.round}: Player 1 scored <b>${State.score}</b>. Now Player 2 plays.`;
+        nextBtn = 'Player 2 Turn ▶';
+      } else {
+        subtitle = `Round ${State.round} finished. P1: <b>${State.rounds[idx].p1}</b> • P2: <b>${State.rounds[idx].p2}</b>`;
+        nextBtn = (State.round<State.maxRounds)?'Next Round ▶':'See Final ▶';
+      }
+    } else if (State.mode === 'online') {
+      subtitle = `Your final score: <b>${State.score}</b>. Opponent: <b>${State.opponentData.score}</b>`;
+      nextBtn = 'Continue ▶';
+    } else {
+      subtitle = `Score: <b>${State.score}</b>`;
+      nextBtn = 'Continue ▶';
+    }
+    roundTitle.textContent = (State.mode==='solo') ? 'Run Complete' : (State.mode==='online' ? 'Match Summary' : 'Round Summary');
+    roundSubtitle.innerHTML = subtitle;
+    nextRoundBtn.textContent = nextBtn;
+    show(roundPopup);
+    
+    // Sync end state for online mode
+    if (State.mode === 'online') {
+      syncGameState();
+    }
+  }
+
+  nextRoundBtn.addEventListener('click', ()=>{
+    hide(roundPopup);
+
+    if (State.mode==='offline'){
+      const idx = State.round-1;
+      if (State.currentPlayer===1 && State.rounds[idx].p2===null){
+        State.currentPlayer=2;
+        startFlow(true);
+      } else {
+        if (State.round<State.maxRounds){
+          State.round++;
+          State.currentPlayer=1;
+          startFlow(true);
+        } else {
+          showFinal();
+        }
+      }
+    } else {
+      showFinal();
+    }
+  });
+
+  roundMenuBtn.addEventListener('click', ()=>{
+    hide(roundPopup);
+    backToMenu();
+  });
+
+  function showFinal(){
+    let html='';
+    if (State.mode==='offline'){
+      let total1=0,total2=0;
+      const rows = ['<tr><td>Round</td><td>Player 1</td><td>Player 2</td></tr>'];
+      State.rounds.forEach((r,i)=>{
+        rows.push(`<tr><td>${i+1}</td><td>${r.p1}</td><td>${r.p2}</td></tr>`);
+        total1 += (r.p1||0); total2 += (r.p2||0);
+      });
+      rows.push(`<tr><td><b>Total</b></td><td><b>${total1}</b></td><td><b>${total2}</b></td></tr>`);
+      const winner = (total1===total2) ? 'Tie!' : (total1>total2?'Player 1 Wins!':'Player 2 Wins!');
+      html = `<table>${rows.join('')}</table><div class="muted" style="margin-top:10px">${winner}</div>`;
+    } else if (State.mode === 'online') {
+      const myScore = State.score;
+      const oppScore = State.opponentData.score;
+      let result = '';
+      if (myScore > oppScore) result = 'You Win! 🎉';
+      else if (oppScore > myScore) result = 'Opponent Wins! 😔';
+      else result = 'It\'s a Tie! 🤝';
+      
+      const rows = ['<tr><td><b>Player</b></td><td><b>Final Score</b></td></tr>'];
+      rows.push(`<tr><td>You</td><td>${myScore}</td></tr>`);
+      rows.push(`<tr><td>${State.opponentData.displayName}</td><td>${oppScore}</td></tr>`);
+      
+      html = `<table>${rows.join('')}</table><div class="muted" style="margin-top:10px; font-size:1.1em; font-weight:bold">${result}</div>`;
+    } else {
+      html = `<div class="muted" style="margin-bottom:8px">Solo result</div>
+              <table><tr><td><b>Score</b></td><td>${State.score}</td></tr>
+              ${State.survival?`<tr><td><b>Mode</b></td><td>Survival</td></tr>`:''}
+              <tr><td><b>Ball Mode</b></td><td>${State.ballMode}</td></tr></table>`;
+    }
+    finalTableWrap.innerHTML = html;
+    show(finalPopup);
+  }
+
+  playAgainBtn.addEventListener('click', ()=>{
+    hide(finalPopup);
+    if (State.mode === 'online') {
+      // For online mode, go back to menu to find new opponent
+      backToMenu();
+    } else {
+      resetRounds();
+      startFlow(true);
+    }
+  });
+  
+  backToMenuBtn.addEventListener('click', ()=>{
+    hide(finalPopup);
+    backToMenu();
+  });
+
+  // ---------- Loop & Mechanics ----------
+  let animHandle = 0;
+  let lastSpawnAt = 0;
+  let lastPowerAt = 0;
+
+  function loop(myRun){
+    if (myRun !== State.runId) return;
+    if (State.scene!=='playing') return;
+    const now = performance.now();
+
+    // Timer
+    if (State.initialTimeMs !== Infinity){
+      const elapsed = now - State.startAt;
+      State.timeLeftMs = Math.max(0, State.initialTimeMs - elapsed);
+      hudTime.textContent = fmtTime(State.timeLeftMs);
+      if (State.timeLeftMs<=0){
+        State.scene='between';
+        endRoundAndMaybeSwap();
+        return;
+      }
+    } else {
+      hudTime.textContent = '∞';
+    }
+
+    // Inputs -> left paddle target
+    const speed = 9;
+    if (keys['w']||keys['arrowup']) paddles.left.targetY = (paddles.left.y - speed);
+    if (keys['s']||keys['arrowdown']) paddles.left.targetY = (paddles.left.y + speed);
+    if (mouseY!==null) paddles.left.targetY = mouseY - paddles.left.h/2;
+    if (touches.length>0){
+      paddles.left.targetY = touches[0].clientY - paddles.left.h/2;
+    }
+    paddles.left.targetY = Math.max(0, Math.min(canvas.height - paddles.left.h, paddles.left.targetY||paddles.left.y));
+    paddles.left.y += (paddles.left.targetY - paddles.left.y)*0.38;
+
+    // right paddle (cosmetic AI)
+    const lead = balls[0]? balls[0].y : canvas.height/2;
+    paddles.right.targetY = Math.max(0, Math.min(canvas.height - paddles.right.h, lead - paddles.right.h/2));
+    paddles.right.y += (paddles.right.targetY - paddles.right.y)*0.18;
+
+    // Spawns
+    if (now - lastSpawnAt > (State.survival? 1600 : 4200)){
+      spawnBall(1 + Math.min(1.8, (balls.length*0.12)));
+      lastSpawnAt = now;
+    }
+    if (State.ballMode==='chaos' && now - lastPowerAt > 4500){
+      if (Math.random()<0.7) spawnPowerUp();
+      lastPowerAt = now;
+    }
+
+    // Update balls
+    const wallT = 0, wallB = canvas.height;
+    for (let i=0;i<balls.length;i++){
+      const b = balls[i];
+      b.x += b.vx;
+      b.y += b.vy;
+      if (State.ballMode==='chaos'){ b.vx += b.spin; b.vy += (Math.random()*.12 - .06); }
+
+      // walls
+      if (b.y - b.r < wallT){ b.y = wallT + b.r; b.vy *= -1; }
+      if (b.y + b.r > wallB){ b.y = wallB - b.r; b.vy *= -1; }
+
+      // obstacles
+      for (const ob of obstacles){
+        if (b.x + b.r > ob.x && b.x - b.r < ob.x+ob.w &&
+            b.y + b.r > ob.y && b.y - b.r < ob.y+ob.h){
+          const hitLeftRight = (Math.abs((b.x) - (ob.x+ob.w/2)) > Math.abs((b.y) - (ob.y+ob.h/2)));
+          if (hitLeftRight){ b.vx *= -1; b.x += (b.vx>0?1:-1)*4; }
+          else { b.vy *= -1; b.y += (b.vy>0?1:-1)*4; }
+          if (State.ballMode!=='normal'){ b.vx += (Math.random()*.6 - .3); b.vy += (Math.random()*.6 - .3); }
+        }
+      }
+
+      // Left paddle collision / score
+      if (b.x - b.r < paddles.left.x + paddles.left.w){
+        if (b.y > paddles.left.y && b.y < paddles.left.y + paddles.left.h){
+          // HIT
+          b.x = paddles.left.x + paddles.left.w + b.r;
+          b.vx *= -1.05;
+          State.score = Math.max(0, State.score - 1);
+          if (State.survival){
+            State.lives -= 1;
+            hudLives.textContent = State.lives;
+            if (State.lives<=0){
+              State.scene='between';
+              endRoundAndMaybeSwap();
+              return;
+            }
+          }
+          // Sound on paddle hit
+          if (sfxToggle.checked) soundPaddle.play().catch(()=>{});
+        } else {
+          // MISS (score)
+          State.score += 1;
+          resetSingleBall(b);
+          // Sound on score
+          if (sfxToggle.checked) soundWall.play().catch(()=>{});
+        }
+        hudScore.textContent = State.score;
+        
+        // Sync game state for online mode
+        if (State.mode === 'online') {
+          syncGameState();
+        }
+      }
+
+      // Right wall (treat as bounce)
+      if (b.x + b.r > paddles.right.x){
+        b.x = paddles.right.x - b.r;
+        b.vx *= -1;
+      }
+    }
+
+    // Power-ups update & collision with paddles
+    for (const pu of powerUps){
+      if (!pu.alive) continue;
+      pu.ttl -= 16;
+      pu.pulseTime += 16;
+      if (pu.ttl<=0){ pu.alive=false; continue; }
+      
+      // Check collision with left paddle
+      if (pu.x - pu.r < paddles.left.x + paddles.left.w &&
+          pu.y + pu.r > paddles.left.y && pu.y - pu.r < paddles.left.y + paddles.left.h){
+        applyPowerUp(pu); pu.alive=false;
+      }
+      // Check collision with right paddle
+      if (pu.x + pu.r > paddles.right.x &&
+          pu.y + pu.r > paddles.right.y && pu.y - pu.r < paddles.right.y + paddles.right.h){
+        applyPowerUp(pu); pu.alive=false;
+      }
+    }
+
+    // Draw everything
+    draw();
+
+    animHandle = requestAnimationFrame(()=> loop(myRun));
+  }
+
+  function resetSingleBall(b){
+    const angle = (Math.random()*2-1)*Math.PI/4;
+    const dir = Math.random()<0.5?-1:1;
+    const base = 3.2 + Math.random()*1.5 + (State.ballMode==='fast'?2.2:0) + (State.ballMode==='chaos'?1.4:0);
+    b.x = canvas.width/2; b.y = canvas.height/2;
+    b.vx = dir*base*Math.cos(angle);
+    b.vy = base*Math.sin(angle);
+    b.spin = (State.ballMode==='chaos') ? (Math.random()*0.06 - 0.03) : 0;
+  }
+
+  function applyPowerUp(pu){
+    if (pu.type==='slow'){
+      if (activeEffects.slow) return; // Prevent stacking
+      activeEffects.slow = true;
+      balls.forEach(b=>{ b.vx*=0.4; b.vy*=0.4; });
+      setTimeout(()=> {
+        balls.forEach(b=>{ b.vx/=0.4; b.vy/=0.4; });
+        activeEffects.slow = false;
+      }, 3000);
+      flashBanner('SLOW MOTION!', '#00e1ff');
+    } else if (pu.type==='fast'){
+      if (activeEffects.fast) return; // Prevent stacking
+      activeEffects.fast = true;
+      balls.forEach(b=>{ b.vx*=2; b.vy*=2; });
+      setTimeout(()=> {
+        balls.forEach(b=>{ b.vx/=2; b.vy/=2; });
+        activeEffects.fast = false;
+      }, 3000);
+      flashBanner('SPEED BURST!', '#ffd166');
+    } else if (pu.type==='shrink'){
+      if (activeEffects.shrink) return; // Prevent stacking
+      activeEffects.shrink = true;
+      const factor = 0.5;
+      paddles.left.h *= factor;
+      paddles.right.h *= factor;
+      setTimeout(()=> {
+        paddles.left.h = paddles.left.originalH;
+        paddles.right.h = paddles.right.originalH;
+        activeEffects.shrink = false;
+      }, 10000);
+      flashBanner('PADDLE SHRINK!', '#ff3af2');
+    } else if (pu.type==='grow'){
+      if (activeEffects.grow) return; // Prevent stacking
+      activeEffects.grow = true;
+      const factor = 1.8;
+      paddles.left.h = Math.min(canvas.height * 0.4, paddles.left.originalH * factor);
+      paddles.right.h = Math.min(canvas.height * 0.4, paddles.right.originalH * factor);
+      setTimeout(()=> {
+        paddles.left.h = paddles.left.originalH;
+        paddles.right.h = paddles.right.originalH;
+        activeEffects.grow = false;
+      }, 10000);
+      flashBanner('PADDLE GROW!', '#63ffa9');
+    } else if (pu.type==='split'){
+      const newBalls = [];
+      balls.forEach(b=>{
+        // Create a ball going in opposite direction
+        newBalls.push({
+          x: b.x, y: b.y, r: b.r,
+          vx: -b.vx + (Math.random()*2-1), // Slight variation
+          vy: b.vy + (Math.random()*2-1),
+          spin: b.spin
+        });
+      });
+      balls.push(...newBalls);
+      flashBanner('BALL SPLIT!', '#9d4edd');
+    } else if (pu.type==='multi'){
+      // Spawn 2 additional balls
+      for(let i = 0; i < 2; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 3.5 + Math.random() * 2;
+        balls.push({
+          x: canvas.width/2 + (Math.random()-0.5)*100,
+          y: canvas.height/2 + (Math.random()-0.5)*100,
+          r: Math.max(8, Math.min(14, Math.floor(Math.min(canvas.width,canvas.height)*0.012))),
+          vx: speed * Math.cos(angle),
+          vy: speed * Math.sin(angle),
+          spin: State.ballMode==='chaos' ? (Math.random()*0.06 - 0.03) : 0
+        });
+      }
+      flashBanner('MULTI BALL!', '#f77f00');
+    }
+  }
+
+  // ---------- Rendering ----------
+  function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    // subtle scanlines / vignette
+    const grd = ctx.createRadialGradient(canvas.width/2, canvas.height/2, Math.min(canvas.width,canvas.height)*0.2,
+                                         canvas.width/2, canvas.height/2, Math.max(canvas.width,canvas.height)*0.75);
+    grd.addColorStop(0,'rgba(36,255,199,0.05)');
+    grd.addColorStop(1,'rgba(0,0,0,0.35)');
+    ctx.fillStyle = grd; ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    // center divider glow
+    ctx.fillStyle = 'rgba(0,225,255,0.16)';
+    ctx.fillRect(canvas.width/2-2, 0, 4, canvas.height);
+
+    // obstacles
+    for (const ob of obstacles){
+      ctx.fillStyle = 'rgba(255,58,242,0.26)'; ctx.fillRect(ob.x, ob.y, ob.w, ob.h);
+      ctx.strokeStyle = 'rgba(255,58,242,0.65)'; ctx.lineWidth = 2; ctx.strokeRect(ob.x+.5, ob.y+.5, ob.w-1, ob.h-1);
+    }
+
+    // paddles (left = neon green, right = cyan)
+    ctx.fillStyle = 'rgba(36,255,199,0.85)';
+    ctx.shadowColor = 'rgba(36,255,199,0.85)'; ctx.shadowBlur = 18;
+    ctx.fillRect(paddles.left.x, paddles.left.y, paddles.left.w, paddles.left.h);
+    ctx.shadowBlur = 0;
+    // Neon outline stroke for left paddle
+    ctx.strokeStyle = 'rgba(36,255,199,0.85)'; ctx.lineWidth = 2;
+    ctx.strokeRect(paddles.left.x+1, paddles.left.y+1, paddles.left.w-2, paddles.left.h-2);
+
+    ctx.fillStyle = 'rgba(0,225,255,0.85)';
+    ctx.shadowColor = 'rgba(0,225,255,0.85)'; ctx.shadowBlur = 18;
+    ctx.fillRect(paddles.right.x, paddles.right.y, paddles.right.w, paddles.right.h);
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(0,225,255,0.85)'; ctx.lineWidth = 2;
+    ctx.strokeRect(paddles.right.x+1, paddles.right.y+1, paddles.right.w-2, paddles.right.h-2);
+
+    // balls
+    for (const b of balls){
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI*2);
+      ctx.shadowColor = 'rgba(255,255,255,0.95)'; ctx.shadowBlur = 20;
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.fill();
+    }
+
+    // power-ups with letters and pulsing effect
+    ctx.shadowBlur = 0;
+    for (const pu of powerUps){
+      if (!pu.alive) continue;
+      
+      const pulse = 1 + Math.sin(pu.pulseTime * 0.01) * 0.2;
+      const r = pu.r * pulse;
+      
+      let color, letter;
+      switch(pu.type) {
+        case 'slow': color = 'rgba(0,225,255,0.9)'; letter = 'S'; break;
+        case 'fast': color = 'rgba(255,209,102,0.9)'; letter = 'F'; break;
+        case 'shrink': color = 'rgba(255,58,242,0.9)'; letter = 'P'; break;
+        case 'grow': color = 'rgba(99,255,169,0.9)'; letter = 'G'; break;
+        case 'split': color = 'rgba(157,78,221,0.9)'; letter = 'B'; break;
+        case 'multi': color = 'rgba(247,127,0,0.9)'; letter = 'M'; break;
+        default: color = 'rgba(255,255,255,0.9)'; letter = '?';
+      }
+      
+      ctx.beginPath(); 
+      ctx.arc(pu.x, pu.y, r, 0, Math.PI*2);
+      ctx.fillStyle = color; 
+      ctx.shadowColor = color; 
+      ctx.shadowBlur = 15; 
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      
+      // Draw letter
+      ctx.fillStyle = 'rgba(0,0,0,0.9)';
+      ctx.font = `bold ${r*0.8}px Arial`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(letter, pu.x, pu.y);
+    }
+  }
+
+  function flashBanner(text, color = '#63ffa9'){
+    const old = hudRound.textContent;
+    const oldColor = hudRound.style.color;
+    hudRound.textContent = text;
+    hudRound.style.color = color;
+    hudRound.style.textShadow = `0 0 10px ${color}`;
+    setTimeout(()=>{ 
+      hudRound.textContent = old; 
+      hudRound.style.color = oldColor;
+      hudRound.style.textShadow = '';
+    }, 1500);
+  }
+
+  [pausePopup,roundPopup,finalPopup,howPopup,searchPopup].forEach(p=>{
+    p.addEventListener('click', (e)=>{ if (e.target===p) hide(p); });
+  });
+
+  setChips(modeSelect,'mode','solo');
+  setChips(ballSelect,'ball','normal');
+  setChips(timeSelect,'time','30');
+  survivalToggle.checked = false;
+
+})();
+</script>
+</body>
+</html>
